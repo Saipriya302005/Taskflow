@@ -5,6 +5,8 @@ const mongoose = require("mongoose");
 const app = express();
 app.use(express.json());
 app.use("/api/auth", require("./routes/authRoutes"));
+app.use("/api/projects", require("./routes/projectRoutes"));
+app.use("/api", require("./routes/taskRoutes"));
 
 app.get("/", (req, res) => {
   res.send("Hello, TaskFlow server is running!");
