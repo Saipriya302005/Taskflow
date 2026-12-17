@@ -3,6 +3,7 @@ import { useAuth } from "./context/AuthContext";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import ProjectBoard from "./pages/ProjectBoard";
 
 function PrivateRoute({ children }) {
   const { user } = useAuth();
@@ -42,6 +43,14 @@ function App() {
         }
       />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route
+        path="/projects/:id"
+        element={
+          <PrivateRoute>
+            <ProjectBoard />
+          </PrivateRoute>
+        }
+      />
     </Routes>
   );
 }

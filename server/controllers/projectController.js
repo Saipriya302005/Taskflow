@@ -34,7 +34,30 @@ exports.getProjects = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+// Get a single project (members only)
+exports.getProject = async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id).populate(
+      "members",
+      "name email"
+    );
 
+    if (!project) {
+      return res.status(404).json({ message: "Project not found" });
+    }
+
+    const isMember = project.members.some(
+      (m) => m._id.toString() === req.user._id.toString()
+    );
+    if (!isMember) {
+      return res.status(403).json({ message: "Not a member of this project" });
+    }
+
+    res.json(project);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
 // Update a project (owner only)
 exports.updateProject = async (req, res) => {
   try {
