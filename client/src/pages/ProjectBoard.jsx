@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api from "../api/axios";
+import TaskBoard from "../components/TaskBoard";
 
 function ProjectBoard() {
   const { id } = useParams();
@@ -49,8 +50,8 @@ function ProjectBoard() {
               Members: {project.members.map((m) => m.name).join(", ")}
             </p>
 
-            <div className="mt-8 p-6 rounded-lg border border-dashed border-slate-700 text-slate-400 text-center">
-              Task board coming next.
+            <div className="mt-8">
+              <TaskBoard projectId={project._id} />
             </div>
           </>
         )}
