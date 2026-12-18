@@ -46,7 +46,7 @@ function TaskModal({ projectId, task, onClose, onSaved }) {
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center px-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md bg-slate-800 p-6 rounded-lg shadow-lg space-y-4"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-slate-800 p-6 rounded-lg shadow-lg space-y-4"
       >
         <h2 className="text-xl font-bold text-white">
           {isEdit ? "Edit task" : "New task"}

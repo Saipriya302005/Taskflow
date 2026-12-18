@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import api from "../api/axios";
 import TaskModal from "./TaskModal";
+import toast from "react-hot-toast";
 
 const COLUMNS = [
   { key: "todo", label: "To Do" },
@@ -14,13 +15,20 @@ const PRIORITY_STYLES = {
   medium: "bg-yellow-900 text-yellow-300",
   high: "bg-red-900 text-red-300",
 };
-
+const isOverdue = (task) => {
+  if (!task.dueDate || task.status === "done") return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return new Date(task.dueDate) < today;
+};
 function TaskBoard({ projectId }) {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
+  const [search, setSearch] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("all");
 
   useEffect(() => {
     const fetchTasks = async () => {
@@ -47,22 +55,26 @@ function TaskBoard({ projectId }) {
     setShowModal(true);
   };
 
-  const handleSaved = (saved) => {
+      const handleSaved = (saved) => {
+    const isUpdate = tasks.some((t) => t._id === saved._id);
+
     setTasks((prev) =>
       prev.some((t) => t._id === saved._id)
         ? prev.map((t) => (t._id === saved._id ? saved : t))
         : [saved, ...prev]
     );
     setShowModal(false);
+    toast.success(isUpdate ? "Task updated" : "Task created");
   };
 
-  const handleDelete = async (task) => {
+    const handleDelete = async (task) => {
     if (!window.confirm(`Delete task "${task.title}"?`)) return;
     try {
       await api.delete(`/tasks/${task._id}`);
       setTasks((prev) => prev.filter((t) => t._id !== task._id));
+      toast.success("Task deleted");
     } catch (err) {
-      alert(err.response?.data?.message || "Could not delete task");
+      toast.error(err.response?.data?.message || "Could not delete task");
     }
   };
 
@@ -85,9 +97,27 @@ function TaskBoard({ projectId }) {
       await api.put(`/tasks/${draggableId}`, { status: newStatus });
     } catch (err) {
       setTasks(previous);
-      alert(err.response?.data?.message || "Could not move task");
+            toast.error(err.response?.data?.message || "Could not move task");
     }
   };
+
+  const clearFilters = () => {
+    setSearch("");
+    setPriorityFilter("all");
+  };
+
+  const query = search.trim().toLowerCase();
+  const filtersActive = query !== "" || priorityFilter !== "all";
+
+  const visibleTasks = tasks.filter((t) => {
+    const matchesSearch =
+      !query ||
+      t.title.toLowerCase().includes(query) ||
+      (t.description || "").toLowerCase().includes(query);
+    const matchesPriority =
+      priorityFilter === "all" || t.priority === priorityFilter;
+    return matchesSearch && matchesPriority;
+  });
 
   if (loading) return <p className="text-slate-400">Loading tasks...</p>;
 
@@ -109,10 +139,42 @@ function TaskBoard({ projectId }) {
         </button>
       </div>
 
+      <div className="flex flex-col sm:flex-row gap-3 mb-4">
+        <input
+          type="text"
+          placeholder="Search tasks..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 p-2 rounded bg-slate-800 border border-slate-700 text-white placeholder-slate-400 outline-none focus:ring-2 focus:ring-blue-500"
+        />
+
+        <select
+          value={priorityFilter}
+          onChange={(e) => setPriorityFilter(e.target.value)}
+          className="p-2 rounded bg-slate-800 border border-slate-700 text-white outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="all">All priorities</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
+
+        {filtersActive && (
+          <button
+            onClick={clearFilters}
+            className="px-3 py-2 rounded bg-slate-700 hover:bg-slate-600 text-sm"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
       <DragDropContext onDragEnd={handleDragEnd}>
         <div className="grid gap-4 md:grid-cols-3">
           {COLUMNS.map((col) => {
-            const columnTasks = tasks.filter((t) => t.status === col.key);
+            const columnTasks = visibleTasks.filter(
+              (t) => t.status === col.key
+            );
 
             return (
               <div
@@ -137,7 +199,9 @@ function TaskBoard({ projectId }) {
                     >
                       {columnTasks.length === 0 &&
                         !dropSnapshot.isDraggingOver && (
-                          <p className="text-sm text-slate-500">No tasks</p>
+                          <p className="text-sm text-slate-500">
+                            {filtersActive ? "No matching tasks" : "No tasks"}
+                          </p>
                         )}
 
                       {columnTasks.map((task, index) => (
@@ -152,10 +216,12 @@ function TaskBoard({ projectId }) {
                               {...dragProvided.draggableProps}
                               {...dragProvided.dragHandleProps}
                               className={`bg-slate-800 p-3 rounded border mb-3 ${
-                                dragSnapshot.isDragging
-                                  ? "border-blue-500 shadow-lg"
-                                  : "border-slate-700"
-                              }`}
+  dragSnapshot.isDragging
+    ? "border-blue-500 shadow-lg"
+    : isOverdue(task)
+    ? "border-red-700"
+    : "border-slate-700"
+}`}
                             >
                               <p className="font-medium">{task.title}</p>
                               {task.description && (
@@ -170,13 +236,17 @@ function TaskBoard({ projectId }) {
                                   {task.priority}
                                 </span>
                                 {task.dueDate && (
-                                  <span className="text-slate-400">
-                                    Due{" "}
-                                    {new Date(
-                                      task.dueDate
-                                    ).toLocaleDateString()}
-                                  </span>
-                                )}
+  <span
+    className={
+      isOverdue(task)
+        ? "text-red-400 font-medium"
+        : "text-slate-400"
+    }
+  >
+    {isOverdue(task) ? "Overdue: " : "Due "}
+    {new Date(task.dueDate).toLocaleDateString()}
+  </span>
+)}
                               </div>
 
                               <div className="flex gap-2 mt-3">

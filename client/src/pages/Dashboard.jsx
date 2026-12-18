@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
 import ProjectModal from "../components/ProjectModal";
 import { Link } from "react-router-dom";
+import toast from "react-hot-toast";
 
 function Dashboard() {
   const { user, logout } = useAuth();
@@ -38,24 +39,28 @@ function Dashboard() {
     setShowModal(true);
   };
 
-  const handleSaved = (saved) => {
+    const handleSaved = (saved) => {
+    const isUpdate = projects.some((p) => p._id === saved._id);
+
     setProjects((prev) =>
       prev.some((p) => p._id === saved._id)
         ? prev.map((p) => (p._id === saved._id ? saved : p))
         : [saved, ...prev]
     );
     setShowModal(false);
+    toast.success(isUpdate ? "Project updated" : "Project created");
   };
 
-  const handleDelete = async (project) => {
+    const handleDelete = async (project) => {
     if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) {
       return;
     }
     try {
       await api.delete(`/projects/${project._id}`);
       setProjects((prev) => prev.filter((p) => p._id !== project._id));
+      toast.success("Project deleted");
     } catch (err) {
-      alert(err.response?.data?.message || "Could not delete project");
+      toast.error(err.response?.data?.message || "Could not delete project");
     }
   };
 
